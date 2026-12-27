@@ -60,13 +60,16 @@ with sync_playwright() as pw:
    cache={}
    p.route('**/api/workspace',fake)
    click('Prepare evidence');assert p.get_by_label('Evidence to send').input_value()
-   click('Generate draft');expect('AI draft ready')
+   click('Generate draft');expect('Template ready')
+   p.evaluate("Object.defineProperty(window,'LanguageModel',{configurable:true,value:{availability:async()=>'available',create:async()=>({prompt:async()=> 'Local model fixture',destroy(){}})}})")
+   click('Generate draft');expect('On-device AI')
+   click('Cloud AI');expect('Cloud AI · Gemini');expect('AI draft ready')
    click('Save encrypted copy');expect('Saved. Copy')
    a.fill('');click('Restore cloud copy');expect('Cloud copy restored')
    assert a.input_value()==before
    click('Delete cloud copy');expect('Cloud copy deleted')
    p.route('**/api/workspace',lambda r:r.fulfill(status=503))
-   click('Prepare evidence');click('Generate draft');expect('AI unavailable')
+   click('Prepare evidence');click('Cloud AI');expect('AI unavailable')
    if n=='LifeBridge':
     p.evaluate("window.print=()=>window.printed=true");click('Print summary');assert p.evaluate('window.printed')
     assert p.locator('a[href^="mailto"]').get_attribute('href').startswith('mailto:')
