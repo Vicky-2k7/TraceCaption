@@ -119,11 +119,11 @@ function cloudReview(root,app,read,load,summary,title){
  }
  async function call(op,values){
   const r=await fetch('https://editionrelay-vicky2k7.vercel.app/api/workspace',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(26000),headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...values})})
-  if(!r.ok)throw {user:r.status===429?'Request limit reached. Retry in a minute.':r.status===404?'Snapshot not found. Check the app and code.':op==='draft'?'AI unavailable. Use Generate draft for a local version. The calculation is unchanged.':'Cloud save or retrieval failed. Keep your local copy.'}
+  if(!r.ok)throw {user:r.status===429?'Request limit reached. Retry in a minute.':r.status===404?'Snapshot not found. Check the app and code.':'Cloud save or retrieval failed. Keep your local copy.'}
   return r.json()
  }
  el('h2',title)
- el('p','Prepare evidence and redact private details. Generate draft uses an installed browser model when available, otherwise a labelled local template. Cloud AI sends the evidence to Gemini via Vercel. Verify all drafts before use.')
+ el('p','Prepare evidence and redact private details. Free AI runs SmolLM2 on this device. First use downloads about 205 MB from Hugging Face and jsDelivr. No account or card. Evidence stays here. Quick draft uses built-in browser AI or a labelled template. Check every fact before using a draft.')
  const method=el('p');method.style.fontWeight='bold'
  const preview=field('Evidence to send')
  const answer=field('Editable AI draft')
@@ -154,6 +154,31 @@ function cloudReview(root,app,read,load,summary,title){
  document.addEventListener('click',invalidate)
 
  action('Prepare evidence',()=>{prepared=JSON.stringify(read());preview.value=summary().slice(0,900);preview.oninput();return 'Review the text before sending.'})
+ let worker,abort
+ const stop=el('button','Cancel generation')
+ stop.type='button';stop.hidden=true;stop.onclick=()=>abort?.()
+ function localModel(purpose,evidence){
+  return new Promise((resolve,reject)=>{
+   const finish=(text)=>{
+    clearTimeout(timer);stop.hidden=true;abort=null
+    if(text){resolve({text});return}
+    worker?.terminate();worker=null
+    reject({user:'Generation stopped or model unavailable. Check memory and network, or choose Quick draft.'})
+   }
+   const timer=setTimeout(()=>finish(),240000)
+   abort=()=>finish();stop.hidden=false
+   try{
+    worker??=new Worker('./model.js',{type:'module'})
+    worker.onerror=()=>finish()
+    worker.onmessage=({data})=>{
+     if(data.error)return finish()
+     if(data.text)return finish(data.text)
+     message.textContent=data.running?'Writing on this device…':'Loading model • '+data.progress+'%'
+    }
+    worker.postMessage({purpose,evidence})
+   }catch{finish()}
+  })
+ }
  async function generate(remote){
   invalidate()
   const evidence=preview.value.trim()
@@ -163,8 +188,8 @@ function cloudReview(root,app,read,load,summary,title){
   let response,kind
   if(remote){
    method.textContent=''
-   response=await call('draft',{evidence})
-   kind='Cloud AI · Gemini'
+   message.textContent='Loading SmolLM2 on this device…';response=await localModel(rules[app][0],evidence)
+   kind='Free AI · SmolLM2'
   }else{
    const [purpose,question]=rules[app]
    const model=globalThis.LanguageModel
@@ -185,8 +210,8 @@ function cloudReview(root,app,read,load,summary,title){
   method.textContent=kind;answer.value=response.text
   return kind.startsWith('Local')?'Template ready. Browser AI is unavailable.':'AI draft ready for review. Verify all details.'
  }
- action('Generate draft',()=>generate(false))
- action('Cloud AI',()=>generate(true))
+ action('Quick draft',()=>generate(false))
+ action('Generate with free AI',()=>generate(true))
  const status=el('p');status.setAttribute('role','status')
  message.remove();panel.insertBefore(message,status)
  el('h2','Private cloud snapshot')
@@ -231,7 +256,7 @@ function cloudReview(root,app,read,load,summary,title){
   return 'Cloud copy deleted.'
  })
  panel.append(message);status.remove()
- return ()=>{watch.disconnect();document.removeEventListener('input',invalidate);document.removeEventListener('click',invalidate);panel.remove()}
+ return ()=>{abort?.();worker?.terminate();watch.disconnect();document.removeEventListener('input',invalidate);document.removeEventListener('click',invalidate);panel.remove()}
 }
 cloudReview(document.body,'TraceCaption',snap,values=>{
  if(!Array.isArray(values)||values.length!==fields.length||values.some((v,i)=>{

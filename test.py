@@ -60,16 +60,17 @@ with sync_playwright() as pw:
    cache={}
    p.route('**/api/workspace',fake)
    click('Prepare evidence');assert p.get_by_label('Evidence to send').input_value()
-   click('Generate draft');expect('Template ready')
+   click('Quick draft');expect('Template ready')
    p.evaluate("Object.defineProperty(window,'LanguageModel',{configurable:true,value:{availability:async()=>'available',create:async()=>({prompt:async()=> 'Local model fixture',destroy(){}})}})")
-   click('Generate draft');expect('On-device AI')
-   click('Cloud AI');expect('Cloud AI · Gemini');expect('AI draft ready')
+   click('Quick draft');expect('On-device AI')
+   p.evaluate("void (window.Worker=class {postMessage(){queueMicrotask(()=>this.onmessage({data:{text:'Test worker response'}}))} terminate(){}})")
+   click('Generate with free AI');expect('Free AI · SmolLM2');expect('AI draft ready')
    click('Save encrypted copy');expect('Saved. Copy')
    a.fill('');click('Restore cloud copy');expect('Cloud copy restored')
    assert a.input_value()==before
    click('Delete cloud copy');expect('Cloud copy deleted')
    p.route('**/api/workspace',lambda r:r.fulfill(status=503))
-   click('Prepare evidence');click('Cloud AI');expect('AI unavailable')
+   p.reload();p.evaluate("void (window.Worker=class {postMessage(){} terminate(){}})");click('Prepare evidence');click('Generate with free AI');click('Cancel generation');expect('Generation stopped')
    if n=='LifeBridge':
     p.evaluate("window.print=()=>window.printed=true");click('Print summary');assert p.evaluate('window.printed')
     assert p.locator('a[href^="mailto"]').get_attribute('href').startswith('mailto:')
