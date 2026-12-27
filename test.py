@@ -61,10 +61,10 @@ with sync_playwright() as pw:
    p.route('**/api/workspace',fake)
    click('Prepare evidence');assert p.get_by_label('Evidence to send').input_value()
    click('Quick draft');expect('Template ready')
-   p.evaluate("Object.defineProperty(window,'LanguageModel',{configurable:true,value:{availability:async()=>'available',create:async()=>({prompt:async()=> 'Local model fixture',destroy(){}})}})")
+   p.evaluate("Object.defineProperty(window,'LanguageModel',{configurable:true,value:{availability:async()=>'available',create:async()=>({prompt:async()=> 'ECE ranks highest at 86%.',destroy(){}})}})")
    click('Quick draft');expect('On-device AI')
    p.evaluate("void (window.Worker=class {postMessage(){queueMicrotask(()=>this.onmessage({data:{text:'Test worker response'}}))} terminate(){}})")
-   click('Generate with free AI');expect('Free AI · SmolLM2');expect('AI draft ready')
+   click('Generate with free AI');expect('Calculated caption');assert '86%' in p.get_by_label('Editable AI draft').input_value()
    click('Save encrypted copy');expect('Saved. Copy')
    a.fill('');click('Restore cloud copy');expect('Cloud copy restored')
    assert a.input_value()==before
@@ -95,3 +95,4 @@ with sync_playwright() as pw:
    p.close()
   print(n,'desktop and mobile passed',flush=True)
  br.close()
+

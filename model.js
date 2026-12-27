@@ -19,3 +19,4 @@ self.onmessage=async({data:{purpose,evidence}})=>{
   postMessage({text})
  }catch(e){postMessage({error:true})}
 }
+

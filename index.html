@@ -188,7 +188,8 @@ function cloudReview(root,app,read,load,summary,title){
   let response,kind
   if(remote){
    method.textContent=''
-   message.textContent='Loading SmolLM2 on this device…';response=await localModel(rules[app][0],evidence)
+   message.textContent='Loading SmolLM2 on this device…';const finding=app==='TraceCaption'&&evidence.split('Stale claim • ')[1]?.split('. Margin')[0]
+   response=await localModel(finding?'Rephrase the chart result. Keep the exact label, rank and percentage.':rules[app][0],finding||evidence)
    kind='Free AI · SmolLM2'
   }else{
    const [purpose,question]=rules[app]
@@ -207,6 +208,26 @@ function cloudReview(root,app,read,load,summary,title){
    }
   }
   if(current!==revision||source!==JSON.stringify(read()))return 'Inputs changed. Prepare new evidence.'
+  if(!kind.startsWith('Local')){
+   const invented=(response.text.match(/\d+(?:\.\d+)?/g)||[]).some(x=>!(evidence.match(/\d+(?:\.\d+)?/g)||[]).includes(x))
+   if(app==='TraceCaption'){
+    const match=evidence.match(/Stale claim • (.+) now ranks (highest|lowest) at (\d+)%\./)
+    if(!match||evidence!==summary().slice(0,900)){
+     method.textContent='Manual review'
+     return 'No verified correction. Check the original description and current table.'
+    }
+    const [,id,rank,rate]=match
+    if(invented||!response.text.includes(id)||!response.text.includes(rate+'%')||!response.text.includes(rank)||response.text.includes(rank==='highest'?'lowest':'highest')){
+     answer.value=id+' now ranks '+rank+' at '+rate+'%.'
+     method.textContent='Calculated caption · AI suggestion withheld'
+     return 'The generated wording failed the evidence check. Review the calculated caption instead.'
+    }
+   }
+   if(invented||/https?:\/\//i.test(response.text)){
+    method.textContent='Draft withheld'
+    return 'The model added a number or link. Check the evidence before retrying.'
+   }
+  }
   method.textContent=kind;answer.value=response.text
   return kind.startsWith('Local')?'Template ready. Browser AI is unavailable.':'AI draft ready for review. Verify all details.'
  }
@@ -214,7 +235,7 @@ function cloudReview(root,app,read,load,summary,title){
  action('Generate with free AI',()=>generate(true))
  const status=el('p');status.setAttribute('role','status')
  message.remove();panel.insertBefore(message,status)
- el('h2','Private cloud snapshot')
+ el('h2','Private Supabase snapshot')
  el('p','Save the current core inputs only. Your browser encrypts them before upload. Keep the code private. Anyone with it can read or delete this snapshot. Each save creates a separate copy. Losing the code prevents recovery. No automatic sync or expiry.')
  const code=field('Private recovery code')
  const pack=bytes=>{let s='';for(let b of bytes)s+=String.fromCharCode(b);return btoa(s).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
