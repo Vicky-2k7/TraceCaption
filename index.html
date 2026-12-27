@@ -1,0 +1,68 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>TraceCaption</title><style>*{box-sizing:border-box}body{background:#f2f6f8;color:#102b42;font:18px/1.45 system-ui;margin:4% auto;padding:0 5%;max-width:1260px}b{color:#006456}h1{font-size:clamp(28px,4vw,48px);line-height:1.13}main{display:grid;grid-template-columns:1fr 1fr;gap:24px}section{background:white;padding:24px;border-radius:16px;min-width:0}section+section{background:#123148;color:white}input,textarea,button{font:inherit;width:100%;padding:12px;border:1px solid #8296a2;border-radius:7px;margin:8px 0 18px}textarea{height:145px;font:16px/1.5 monospace}button{background:#006456;color:white;width:auto;cursor:pointer}output{white-space:pre-line;overflow-wrap:anywhere;font-size:21px}small{color:#476278}@media(max-width:780px){main{display:block}section{margin-bottom:10px}}</style><b>TraceCaption　 /　 LOCAL PROTOTYPE</b><h1>Does the description still match?</h1><main><section><label>Description to verify<input value="CSE has the highest placement rate"></label><label>Branch, previous %, current %<textarea>CSE,82,82
+ECE,76,86</textarea></label><button>Reset example</button> <button id="export">Save review</button><br><label>Load local rows (.txt or .csv)<input type="file" accept=".txt,.csv" id="openFile"></label></section><section><h2>Review queue</h2><output aria-live="polite"></output></section></main><p>A nearest-neighbour text classifier identifies ranking direction. The code then compares both tables. Only simple leader or minimum claims are supported.</p><small>Illustrative records • Local processing • Check the evidence before acting</small><script>
+const tokens=s=>s.toLowerCase().match(/[a-z0-9]+/g)||[]
+function predict(s,examples){let a=new Set(tokens(s)),best=['unknown',0];for(let [label,lines] of Object.entries(examples))for(let line of lines){let b=new Set(tokens(line)),score=[...b].filter(x=>a.has(x)).length/Math.sqrt(b.size*a.size);if(score>best[1])best=[label,score]}return best}
+function solve(key,rows){let [type,sim]=predict(key,{'highest':['has the highest placement rate','leads','ranks first','has the largest share','is the top branch'],'lowest':['has the lowest placement rate','trails','ranks last','has the smallest share','is the bottom branch']})
+let stripped=tokens(key).filter(x=>!rows.some(r=>r[0].toLowerCase()===x)).join(' ')
+if(!/^(?:leads|trails|ranks (?:first|last)|(?:has|had) the (?:highest|lowest|largest|smallest) (?:placement rate|share)|is the (?:top|bottom) branch)$/.test(stripped))return 'Manual review • use a supported English ranking sentence.'
+let labels=rows.filter(([id])=>tokens(key).includes(id.toLowerCase()))
+if(rows.length<2||rows.some(r=>r.length!==3||r.some(x=>!x)||r.slice(1).some(x=>!/^\d{1,3}$/.test(x)||+x>100))||new Set(rows.map(r=>r[0].toLowerCase())).size!==rows.length)throw Error('Check each branch and both percentages.')
+let evidence=rows.map(([id,a,b])=>id+'   '+a+'% → '+b+'%').join('    •    ')
+if(sim<.5||labels.length!==1||/\b(not|no|never|and|or|except|second|next|previous|before|formerly)\b|[0-9]/i.test(key))return 'Manual review • unsupported wording or subject.\n'+evidence
+let sorted=i=>[...rows].sort((a,b)=>(type==='highest'?1:-1)*(b[i]-a[i])),old=sorted(1),now=sorted(2)
+let text='Model interprets '+labels[0][0]+' as '+type+' • similarity '+sim.toFixed(2)+'\n'+evidence+'\n'
+if(+old[0][1]===+old[1][1]||+now[0][2]===+now[1][2])return text+'Manual review • tied values.'
+if(labels[0]!==old[0])return text+'Review original • old data does not support this claim.'
+if(labels[0]===now[0])return text+'Still supported by current data.'
+return text+'Stale claim • '+now[0][0]+' now ranks '+type+' at '+now[0][2]+'%. Margin to runner-up: '+Math.abs(now[0][2]-now[1][2])+' percentage points.'}
+let a=document.querySelector('input'),b=document.querySelector('textarea'),out=document.querySelector('output')
+function run(){try{if(b.value.length>50000||b.value.split('\n').length>500||a.value.length>500)throw Error('Maximum 500 rows, 50,000 characters and 500 characters in the first field.');if(!a.value.trim()||!b.value.trim())throw Error('Missing input');out.textContent=solve(a.value.trim(),b.value.trim().split(/\n/).map(l=>l.split(',').map(x=>x.trim())))}catch(e){out.textContent=e.message}}
+document.oninput=run;document.querySelector('button').onclick=()=>{a.value=a.defaultValue;b.value=b.defaultValue;run()};run()
+document.querySelector('#openFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>50000){alert('Limit 50 KB');e.target.value='';return}b.value=await f.text();e.target.value='';run()}
+document.querySelector('#export').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([document.title+' review\n'+a.value+'\n'+out.innerText],{type:'text/plain'}));link.download=document.title+'-review.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)}
+</script><style>.work{padding:22px;background:white;color:#152d44;margin:24px 0;border:1px solid #cddde0;border-radius:16px;overflow-wrap:anywhere}.work h2{font-size:22px;margin:14px 0 8px}.work p{font-size:16px;white-space:pre-line}.work button,.work a{display:inline-block;margin:8px 10px 8px 0;font-size:16px}.work a{color:#005651}.work input,.work textarea{display:block;max-width:100%;width:100%;box-sizing:border-box}.work button:disabled{opacity:.55}.work [hidden]{display:none}.work [role=status]{color:#85370d}.work span{display:block;margin-top:12px}</style><script>;(()=>{
+const by=id=>document.getElementById(id),make=(tag,text)=>{let x=document.createElement(tag);x.textContent=text;return x}
+const dates=[...document.querySelectorAll('input[type=date]')],life=dates.length>0
+const fields=life?dates:[a,b],result=document.querySelector('output')
+const snap=()=>fields.map(x=>x.value),render=()=>fields[0].dispatchEvent(new Event('input',{bubbles:true}))
+const card=make('article','')
+card.className='work';document.body.append(card)
+const add=x=>(card.append(x),x),heading=t=>add(make('h2',t)),note=t=>add(make('p',t)),button=(t,fn)=>{let el=add(make('button',t));el.onclick=async()=>{el.disabled=true;try{await fn()}catch(e){notice.textContent='Action failed. Check the input or connection and try again.'}finally{el.disabled=false}};return el}
+const field=(labelText,val='')=>{let lab=add(make('label',labelText)),el=make('input','');el.value=val;lab.append(el);return el}
+const notice=add(make('div',''));notice.setAttribute('role','status')
+card.addEventListener('input',e=>e.stopPropagation())
+const api=async(url,opts)=>{let r=await fetch(url,opts);if(!r.ok)throw Error(String(r.status));return r.json()}
+const external=(label,url)=>{let link=add(make('a',label));link.href=url;link.target='_blank';link.rel='noopener noreferrer';return link}
+
+heading('Compare two chart exports')
+note('Paste category,percentage rows from each revision without headers. The importer aligns labels, catches duplicate or missing categories and leaves unsupported sentences for review.')
+let areas=['Previous export','Current export'].map((label,i)=>{let l=add(make('label',label)),t=make('textarea',i?'ECE,86\nCSE,82':'CSE,82\nECE,76');l.append(t);return t})
+button('Align and verify',()=>{
+ let [old,now]=areas.map(t=>{let m=new Map();for(let row of t.value.trim().split(/\n/)){let [k,v,...extra]=row.split(',').map(x=>x.trim());if(extra.length||!k||!v||m.has(k)||!/^\d{1,3}%?$/.test(v)||parseInt(v)>100)throw Error();m.set(k,parseInt(v))}return m})
+ if(old.size!==now.size||[...old.keys()].some(k=>!now.has(k))){notice.textContent='Categories changed. Check both exports manually.';return}
+ b.value=[...old].map(([k,v])=>[k,v,now.get(k)].join(',')).join('\n');render();notice.textContent='Aligned by category. See the review queue.'
+})
+
+heading('Saved reviews')
+note('Save on this browser only. Anyone using this browser profile can open saved inputs. Avoid sensitive data on shared devices.')
+let db
+const list=add(make('div','')),save=button('Save on device',async()=>{if(!db)return
+let record={date:Date.now(),values:snap(),summary:result.innerText}
+let tx=db.transaction('reviews','readwrite');tx.objectStore('reviews').add(record);tx.oncomplete=refresh;tx.onabort=()=>notice.textContent='Save failed. Check storage space.'})
+save.disabled=true
+function refresh(){
+ let q=db.transaction('reviews').objectStore('reviews').getAll()
+ q.onsuccess=()=>{list.replaceChildren();for(let entry of q.result.reverse()){
+ let line=make('div',''),load=make('button','Restore'),remove=make('button','Delete')
+ line.append(make('span',new Date(entry.date).toLocaleString()+' · '+entry.summary.slice(0,62)),load,remove)
+ load.onclick=()=>{fields.forEach((el,i)=>el.value=entry.values[i]);render();notice.textContent='Inputs restored and recalculated. Verify any previous decision again.'}
+ remove.onclick=()=>{let tx=db.transaction('reviews','readwrite');tx.objectStore('reviews').delete(entry.date);tx.oncomplete=refresh}
+ list.append(line)
+ }}
+}
+try{let req=indexedDB.open(document.title+'-history',1)
+req.onupgradeneeded=()=>req.result.createObjectStore('reviews',{keyPath:'date'})
+req.onsuccess=()=>{db=req.result;save.disabled=false;refresh()}
+req.onerror=()=>notice.textContent='Device storage unavailable. You can still run a review.'}catch{save.disabled=true}
+})()
+</script></html>
