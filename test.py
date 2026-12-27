@@ -23,6 +23,26 @@ with sync_playwright() as pw:
     with p.expect_download() as download:p.locator('#export').click()
     assert initial in download.value.path().read_text()
     b.fill('');assert 'Missing input' in out.inner_text()
+   p.get_by_text('Save on device',exact=True).click(timeout=4000)
+   with p.expect_download(timeout=4000) as saved:p.get_by_text('Backup JSON',exact=True).click(timeout=4000)
+   before=a.input_value()
+   p.reload()
+   a.fill('')
+   picker=p.get_by_label('Import review backup')
+   picker.set_input_files(saved.value.path())
+   p.wait_for_function("document.querySelector('input').value!==''",timeout=3000)
+   assert a.input_value()==before
+   picker.set_input_files({'name':'bad.json','mimeType':'application/json','buffer':b'{"app":"other"}'})
+   p.get_by_text('Invalid backup.',exact=False).wait_for(timeout=3000)
+   assert a.input_value()==before
+   p.get_by_text('Delete',exact=True).click()
+   p.get_by_text('Backup JSON',exact=True).wait_for(state='detached',timeout=3000)
+   if n=='LifeBridge':
+    for sample,expected_text in [('coverage begins on 1 July','Possible start'),('last working day','Employment date'),('cover ends on 1 May','Possible end'),('coverage may start','Ask HR')]:
+     p.get_by_label('HR sentence').fill(sample)
+     p.get_by_text('Review wording',exact=True).click()
+     p.get_by_text(expected_text,exact=False).first.wait_for(timeout=2000)
+     assert a.input_value()==before
    assert not errors,errors
    p.close()
   print(n,'desktop and mobile passed',flush=True)

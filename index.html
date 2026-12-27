@@ -44,6 +44,36 @@ button('Align and verify',()=>{
 })
 
 heading('Saved reviews')
+note('Backups contain the two main inputs in plain text. Keep them private. Import replaces the current form only.')
+const picker=add(make('input',''))
+picker.type='file';picker.accept='.json';picker.setAttribute('aria-label','Import review backup');picker.style.maxWidth='100%'
+picker.onchange=async()=>{
+ const file=picker.files[0];picker.value=''
+ if(!file)return
+ try{
+  if(file.size>250000)throw Error()
+  const data=JSON.parse(await file.text())
+  if(data.app!==document.title||data.version!==1||!Array.isArray(data.values)||data.values.length!==fields.length)throw Error()
+  data.values.forEach((v,i)=>{
+   if(typeof v!=='string'||v.length>(i?50000:500)||v.includes('\0'))throw Error()
+   const copy=fields[i].cloneNode();copy.value=v
+   if(copy.value!==v)throw Error()
+  })
+  restoreValues(data.values)
+ }catch{notice.textContent='Invalid backup. Choose an unmodified JSON file from this app.'}
+}
+function restoreValues(values){
+ fields.forEach((el,i)=>el.value=values[i])
+ render()
+ notice.textContent='Inputs restored and recalculated. Verify any previous decision again.'
+}
+function downloadEntry(entry){
+ const a=make('a','')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({app:document.title,version:1,values:entry.values})],{type:'application/json'}))
+ a.download=document.title+'-'+entry.date+'.json'
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+
 note('Save on this browser only. Anyone using this browser profile can open saved inputs. Avoid sensitive data on shared devices.')
 let db
 const list=add(make('div','')),save=button('Save on device',async()=>{if(!db)return
@@ -55,7 +85,8 @@ function refresh(){
  q.onsuccess=()=>{list.replaceChildren();for(let entry of q.result.reverse()){
  let line=make('div',''),load=make('button','Restore'),remove=make('button','Delete')
  line.append(make('span',new Date(entry.date).toLocaleString()+' · '+entry.summary.slice(0,62)),load,remove)
- load.onclick=()=>{fields.forEach((el,i)=>el.value=entry.values[i]);render();notice.textContent='Inputs restored and recalculated. Verify any previous decision again.'}
+ load.onclick=()=>restoreValues(entry.values)
+ const backup=make('button','Backup JSON');backup.onclick=()=>downloadEntry(entry);line.append(backup)
  remove.onclick=()=>{let tx=db.transaction('reviews','readwrite');tx.objectStore('reviews').delete(entry.date);tx.oncomplete=refresh}
  list.append(line)
  }}
